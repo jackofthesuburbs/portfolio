@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Show of Hands</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+:root{
+  --paper:#f2eee4;--ink:#161616;--mute:#6f695e;--line:#d8d0bf;--card:#fbf9f4;
+  --accent:#e2462c;--a2:#2f5bd3;--a3:#1f8a5b;--a4:#d99a12;--a5:#8a3fd1;
+  --ok:#1f8a5b;--warn:#d99a12;--bad:#e2462c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--paper);color:var(--ink);font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.4}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+h1,h2,h3{margin:0;line-height:1.15}
+.btn{border:1.5px solid var(--ink);background:var(--card);border-radius:999px;padding:.5em 1.05em;font-weight:600;white-space:nowrap;transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.accent{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.small{padding:.3em .75em;font-size:.85em}
+.btn.wide{width:100%;padding:.85em;font-size:1.05em;margin-top:.75rem}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.in,textarea.in,select.in{width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:.7em .85em;outline:none}
+.in:focus{border-color:var(--ink)}
+label{display:block;font-weight:600;font-size:.85rem;color:var(--mute);margin:.9rem 0 .35rem}
+label > .in, label > select, label > textarea{margin-top:.35rem;color:var(--ink);font-weight:400;font-size:1rem}
+.empty{color:var(--mute);text-align:center;padding:2rem 1rem;border:1.5px dashed var(--line);border-radius:16px}
+.empty.big{font-size:1.6rem;padding:4rem 1rem}
+.status{display:inline-flex;align-items:center;gap:.4em;font-size:.85rem;color:var(--mute)}
+.status::before{content:"";width:.6em;height:.6em;border-radius:50%;background:var(--warn)}
+.status[data-s="live"]::before,.status[data-s="ok"]::before{background:var(--ok)}
+.status[data-s="offline"]::before,.status[data-s="lost"]::before,.status[data-s="notfound"]::before,.status[data-s="taken"]::before{background:var(--bad)}
+.pill{border:1.5px solid var(--ink);border-radius:999px;padding:.2em .7em;font-weight:700;letter-spacing:.06em}
+.tag{display:inline-block;background:var(--ink);color:var(--paper);border-radius:6px;padding:.1em .5em;font-size:.8em;margin-left:.6em;vertical-align:middle}
+.banner{background:#fff3c9;border-bottom:1.5px solid var(--warn);padding:.6rem 1rem;font-size:.9rem}
+
+/* ---------- host: top bar ---------- */
+.top{display:flex;align-items:center;gap:1rem;padding:.7rem 1.1rem;border-bottom:1.5px solid var(--ink);background:var(--paper);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.5rem;flex:1;min-width:200px}
+.logo{font-size:1.4rem}
+.title-in{border:none;background:transparent;font-weight:700;font-size:1.15rem;padding:.2em .3em;border-radius:8px;width:100%;max-width:360px}
+.title-in:hover,.title-in:focus{background:var(--card);outline:none}
+.top-mid{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap}
+.count{font-size:.85rem;color:var(--mute)}
+.top-actions{display:flex;gap:.4rem;align-items:center}
+details.menu{position:relative}
+details.menu > summary{list-style:none}
+details.menu > summary::-webkit-details-marker{display:none}
+.menu-pop{position:absolute;right:0;top:calc(100% + .4rem);background:var(--card);border:1.5px solid var(--ink);border-radius:14px;padding:.4rem;min-width:240px;box-shadow:6px 6px 0 var(--ink);z-index:20}
+.menu-pop button{display:block;width:100%;text-align:left;background:none;border:none;padding:.55rem .7rem;border-radius:8px}
+.menu-pop button:hover{background:var(--paper)}
+.menu-pop hr{border:none;border-top:1px solid var(--line);margin:.3rem 0}
+
+/* ---------- host: editor ---------- */
+.editor{display:grid;grid-template-columns:minmax(240px,320px) 1fr;min-height:calc(100vh - 60px)}
+.qlist{border-right:1.5px solid var(--ink);padding:1rem;display:flex;flex-direction:column;gap:.5rem}
+.qlist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem}
+.qlist-head h2{font-size:1rem}
+.qitem{display:flex;gap:.7rem;align-items:flex-start;padding:.7rem;border:1.5px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
+.qitem.sel{border-color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.qnum{font-weight:700;color:var(--mute);min-width:1.4em}
+.qmeta{flex:1;min-width:0;display:flex;flex-direction:column}
+.qtype{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);font-weight:600}
+.qprompt{font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.qcount{font-size:.8rem;color:var(--mute)}
+.add-row{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}
+.add-row .btn{font-size:.8rem;padding:.35em .75em;border-style:dashed}
+.edit{padding:1.4rem 2rem 3rem;max-width:900px;width:100%}
+.form-row{display:flex;gap:1rem;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.form-row label{flex:1;min-width:180px;margin-top:0}
+.q-tools{display:flex;gap:.3rem}
+.icon{border:1.5px solid var(--line);background:var(--card);border-radius:10px;width:2.3rem;height:2.3rem}
+.icon:hover:not(:disabled){border-color:var(--ink)}
+.icon:disabled{opacity:.3}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}
+.check{display:flex;align-items:center;gap:.5rem;color:var(--ink);font-weight:500;font-size:.95rem}
+.hint{color:var(--mute);font-size:.9rem;margin:.8rem 0 0}
+.preview{margin-top:2rem;border-top:1.5px solid var(--line);padding-top:1.2rem}
+.preview-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:1rem}
+.preview-head h3{font-size:1rem}
+
+/* ---------- host: present ---------- */
+.stage{min-height:100vh;display:grid;grid-template-rows:auto 1fr auto;background:var(--paper)}
+.join{display:flex;align-items:center;gap:1.2rem;padding:1rem 1.6rem;border-bottom:1.5px solid var(--ink)}
+.qr{width:96px;height:96px;padding:0;border:none;background:#fff;border-radius:8px;flex:none}
+.qr svg{width:100%;height:100%;display:block}
+.join-text{font-size:1.35rem;flex:1}
+.join-text b{font-weight:700}
+.join-code b{font-size:1.9rem;letter-spacing:.12em;color:var(--accent)}
+.stage-meta{display:flex;flex-direction:column;align-items:flex-end;gap:.25rem}
+.stage-main{padding:2rem 3vw 1rem;display:flex;flex-direction:column;min-height:0}
+.stage-type{font-size:.9rem;color:var(--mute);text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+.prompt{font-size:clamp(1.8rem,4vw,3.6rem);font-weight:700;margin:.4rem 0 2rem;letter-spacing:-.01em;max-width:28ch}
+.stage-results{flex:1;min-height:0;overflow:auto}
+.controls{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.8rem 1.6rem;border-top:1.5px solid var(--ink)}
+.controls .spacer{flex:1}
+.bigqr{position:fixed;inset:0;background:rgba(242,238,228,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;z-index:50;cursor:zoom-out;padding:2rem;text-align:center}
+.bigqr .qrwrap{width:min(70vh,80vw);background:#fff;padding:1rem;border-radius:16px;border:1.5px solid var(--ink)}
+.bigqr .qrwrap svg{width:100%;height:auto;display:block}
+.bigqr p{font-size:1.6rem;margin:0}
+.bigqr b.mono{color:var(--accent);letter-spacing:.12em;font-size:2.4rem}
+
+/* ---------- results ---------- */
+.r-poll{display:flex;flex-direction:column;gap:.9rem}
+.bar-label{display:flex;justify-content:space-between;gap:1rem;font-weight:600;margin-bottom:.3rem}
+.bar-label .mono{color:var(--mute);font-weight:500;white-space:nowrap}
+.bar-track{height:18px;background:var(--card);border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;transition:width .5s cubic-bezier(.2,.8,.2,1);min-width:0}
+.r-poll.big{gap:1.4rem}
+.r-poll.big .bar-label{font-size:1.5rem}
+.r-poll.big .bar-track{height:40px}
+.r-cloud{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.2em .6em;padding:1rem;line-height:1.05}
+.r-cloud .word{font-weight:700;letter-spacing:-.02em;transition:font-size .4s}
+.r-cloud .word.hideable{cursor:pointer}
+.r-cloud .word.hideable:hover{text-decoration:line-through}
+.r-scale .avg{display:flex;align-items:baseline;gap:.7rem;margin-bottom:1rem}
+.r-scale .avg-n{font-size:2.6rem;font-weight:700;color:var(--accent)}
+.r-scale .avg-l{color:var(--mute)}
+.r-scale .cols{display:flex;gap:.6rem;align-items:flex-end;height:180px}
+.r-scale .col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%}
+.r-scale .col-track{flex:1;width:100%;display:flex;align-items:flex-end}
+.r-scale .col-fill{width:100%;background:var(--ink);border-radius:8px 8px 0 0;min-height:3px;transition:height .5s cubic-bezier(.2,.8,.2,1)}
+.r-scale .col-n{font-size:.85rem;color:var(--mute);margin-top:.3rem}
+.r-scale .col-v{font-weight:700}
+.r-scale .scale-labels{display:flex;justify-content:space-between;color:var(--mute);margin-top:.5rem;font-size:.9rem}
+.r-scale.big .avg-n{font-size:5rem}
+.r-scale.big .avg-l{font-size:1.3rem}
+.r-scale.big .cols{height:min(40vh,340px)}
+.r-scale.big .col-v{font-size:1.6rem}
+.r-scale.big .scale-labels{font-size:1.2rem}
+.r-open{columns:3 240px;column-gap:1rem}
+.r-open .card{break-inside:avoid;background:var(--card);border:1.5px solid var(--ink);border-top:8px solid var(--c);border-radius:12px;padding:.8rem 1rem;margin-bottom:1rem;position:relative;white-space:pre-wrap;word-wrap:break-word;animation:pop .3s ease}
+.r-open.big .card{font-size:1.3rem}
+.x{position:absolute;top:.2rem;right:.35rem;border:none;background:none;color:var(--mute);font-size:1.2rem;opacity:0}
+.card:hover .x{opacity:1}
+.r-qa{display:flex;flex-direction:column;gap:.7rem}
+.qa-item{display:flex;gap:1rem;align-items:center;background:var(--card);border:1.5px solid var(--ink);border-radius:12px;padding:.8rem 1rem;animation:pop .3s ease}
+.qa-item.done{opacity:.45;border-style:dashed}
+.qa-votes{font-weight:700;color:var(--accent);min-width:3.2em}
+.qa-text{flex:1;white-space:pre-wrap;word-wrap:break-word}
+.qa-actions{display:flex;gap:.3rem}
+.r-qa.big .qa-text{font-size:1.4rem}
+.r-qa.big .qa-votes{font-size:1.3rem}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------- participant ---------- */
+.p{max-width:540px;margin:0 auto;padding:1rem 1.1rem calc(2rem + env(safe-area-inset-bottom));min-height:100vh;display:flex;flex-direction:column}
+.p-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding-bottom:.8rem;border-bottom:1.5px solid var(--ink);margin-bottom:1.4rem}
+.p-head .t{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-prompt{font-size:1.6rem;font-weight:700;margin-bottom:1.2rem;letter-spacing:-.01em}
+.p-center{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:1rem}
+.p-center h1{font-size:2rem}
+.p-center p{color:var(--mute);margin:0}
+.opts{display:flex;flex-direction:column;gap:.6rem}
+.opt{display:flex;align-items:center;gap:.8rem;text-align:left;border:1.5px solid var(--ink);background:var(--card);border-radius:14px;padding:.95rem 1rem;font-size:1.05rem;font-weight:600}
+.opt-dot{width:1.1rem;height:1.1rem;border:1.5px solid var(--ink);border-radius:50%;flex:none}
+.multi .opt-dot{border-radius:4px}
+.opt.on{background:var(--ink);color:var(--paper)}
+.opt.on .opt-dot{background:var(--accent);border-color:var(--accent)}
+.opt:disabled{opacity:.5}
+.scale-btns{display:flex;gap:.4rem;flex-wrap:wrap}
+.scale-btns button{flex:1 0 2.6rem;aspect-ratio:1;max-width:4.5rem;border:1.5px solid var(--ink);background:var(--card);border-radius:12px;font-weight:700;font-size:1.2rem}
+.scale-btns button.on{background:var(--ink);color:var(--paper)}
+.scale-ends{display:flex;justify-content:space-between;color:var(--mute);font-size:.9rem;margin-top:.5rem}
+.words-in{display:flex;flex-direction:column;gap:.5rem}
+.note{color:var(--mute);margin:.9rem 0 0;min-height:1.4em}
+.note.ok{color:var(--ok);font-weight:600}
+.p-results{margin-top:1.8rem}
+.p-results h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--mute);margin-bottom:.8rem}
+.p-qa{display:flex;flex-direction:column;gap:.6rem;margin-top:1.4rem}
+.p-qa .qi{display:flex;gap:.8rem;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:.7rem .8rem}
+.p-qa .qi.done{opacity:.5}
+.p-qa .vote{border:1.5px solid var(--ink);background:var(--card);border-radius:10px;min-width:3.2rem;padding:.35rem .4rem;font-weight:700;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.p-qa .vote.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.p-qa .qt{flex:1;white-space:pre-wrap;word-wrap:break-word}
+.p-qa .mine{font-size:.75rem;color:var(--mute);display:block;margin-top:.2rem}
+.code-in{font-family:"JetBrains Mono",monospace;font-size:2rem;text-align:center;letter-spacing:.2em;text-transform:uppercase;font-weight:700}
+.spin{width:2.2rem;height:2.2rem;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.link{color:var(--mute);font-size:.9rem}
+
+@media (max-width:760px){
+  .editor{grid-template-columns:1fr}
+  .qlist{border-right:none;border-bottom:1.5px solid var(--ink)}
+  .edit{padding:1rem}
+  .join{flex-wrap:wrap}
+  .stage-meta{align-items:flex-start}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+/* ============================================================
+   Show of Hands — a no-account live polling tool.
+   The host's browser holds all data and acts as the server;
+   participants connect peer-to-peer (WebRTC via PeerJS).
+   ============================================================ */
+
+const PREFIX = 'showofhands-v1-';
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const TYPES = { poll:'Multiple choice', words:'Word cloud', scale:'Scale', open:'Open text', qa:'Q&A' };
+const PALETTE = ['#e2462c','#2f5bd3','#1f8a5b','#d99a12','#8a3fd1','#161616'];
+
+const $ = (s, r=document) => r.querySelector(s);
+function h(tag, attrs, ...kids){
+  const el = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs||{})){
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'style') el.style.cssText = v;
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat(Infinity)){
+    if (k == null || k === false) continue;
+    el.append(k.nodeType ? k : document.createTextNode(String(k)));
+  }
+  return el;
+}
+const uid = (n=10) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => (b%36).toString(36)).join('');
+function makeCode(){ const a=crypto.getRandomValues(new Uint8Array(6)); return Array.from(a, b=>CODE_CHARS[b%CODE_CHARS.length]).join(''); }
+const fmtCode = c => c.slice(0,3)+' '+c.slice(3);
+const cleanCode = s => String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+function hash(s){ let x=0; for (const ch of String(s)) x = (x*31 + ch.charCodeAt(0))|0; return Math.abs(x); }
+const plural = (n, w) => `${n} ${w}${n===1?'':'s'}`;
+function store(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+function recall(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
+function baseUrl(){ return location.origin + location.pathname; }
+function qrSvg(text){
+  if (!window.qrcode) return '';
+  try { const q = qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:8, margin:2, scalable:true}); }
+  catch(e){ return ''; }
+}
+
+/* ---------- shared result renderers ---------- */
+function emptyBox(text, big){ return h('div',{class:'empty'+(big?' big':'')}, text); }
+function renderResults(res, o={}){
+  const big = !!o.big;
+  if (!res) return h('div');
+  if (res.kind === 'poll'){
+    if (!res.options.length) return emptyBox('Add some options', big);
+    const max = Math.max(1, ...res.counts);
+    return h('div',{class:'r-poll'+(big?' big':'')}, res.options.map((opt,i) => {
+      const n = res.counts[i], pct = res.total ? Math.round(n/res.total*100) : 0;
+      return h('div',{class:'bar-row'},
+        h('div',{class:'bar-label'}, h('span',{}, opt), h('span',{class:'mono'}, `${n} · ${pct}%`)),
+        h('div',{class:'bar-track'}, h('div',{class:'bar-fill', style:`width:${n/max*100}%;background:${PALETTE[i%PALETTE.length]}`})));
+    }));
+  }
+  if (res.kind === 'words'){
+    if (!res.words.length) return emptyBox('Words will appear here', big);
+    const top = res.words.slice(0, 90), max = top[0][1], arr = [];
+    top.forEach((w,i) => i%2 ? arr.push(w) : arr.unshift(w));
+    return h('div',{class:'r-cloud'+(big?' big':'')}, arr.map(([w,n]) => {
+      const size = (big?22:14) + (max>1 ? (n-1)/(max-1) : 1) * (big?84:38);
+      return h('span',{class:'word'+(o.onHide?' hideable':''), style:`font-size:${size}px;color:${PALETTE[hash(w)%PALETTE.length]}`,
+        title: o.onHide ? `${n} — click to hide` : String(n), onclick: o.onHide ? () => o.onHide(w) : null}, w);
+    }));
+  }
+  if (res.kind === 'scale'){
+    const max = Math.max(1, ...res.counts);
+    return h('div',{class:'r-scale'+(big?' big':'')},
+      h('div',{class:'avg'}, h('span',{class:'avg-n mono'}, res.total ? res.avg.toFixed(1) : '–'), h('span',{class:'avg-l'}, `average · ${plural(res.total,'response')}`)),
+      h('div',{class:'cols'}, res.counts.map((n,i) => h('div',{class:'col'},
+        h('div',{class:'col-track'}, h('div',{class:'col-fill', style:`height:${n/max*100}%`})),
+        h('div',{class:'col-n mono'}, n), h('div',{class:'col-v mono'}, res.min+i)))),
+      (res.lowLabel || res.highLabel) && h('div',{class:'scale-labels'}, h('span',{}, res.lowLabel||''), h('span',{}, res.highLabel||'')));
+  }
+  if (res.kind === 'open'){
+    if (!res.items.length) return emptyBox('Responses will appear here', big);
+    return h('div',{class:'r-open'+(big?' big':'')}, res.items.map(it =>
+      h('div',{class:'card', style:`--c:${PALETTE[hash(it.id)%PALETTE.length]}`}, it.text,
+        o.onHide && h('button',{class:'x', title:'Hide', onclick:() => o.onHide(it.id)}, '×'))));
+  }
+  if (res.kind === 'qa'){
+    if (!res.items.length) return emptyBox('Questions from the room will appear here', big);
+    return h('div',{class:'r-qa'+(big?' big':'')}, res.items.map(it =>
+      h('div',{class:'qa-item'+(it.done?' done':'')},
+        h('div',{class:'qa-votes mono'}, '▲ '+it.votes),
+        h('div',{class:'qa-text'}, it.text),
+        o.host && h('div',{class:'qa-actions'},
+          h('button',{class:'btn small', onclick:() => o.onDone(it.id)}, it.done ? 'Reopen' : 'Answered'),
+          h('button',{class:'btn small ghost', onclick:() => o.onHide(it.id)}, 'Hide')))));
+  }
+  return h('div');
+}
+
+/* ============================================================
+   ROUTING
+   ============================================================ */
+const params = new URLSearchParams(location.search);
+if (params.has('host')) Host();
+else if (cleanCode(params.get('join')).length === 6) Participant(cleanCode(params.get('join')));
+else JoinScreen();
+
+/* ============================================================
+   JOIN SCREEN (no code in URL)
+   ============================================================ */
+function JoinScreen(){
+  const input = h('input',{class:'in code-in', maxlength:7, placeholder:'ABC 123', autocomplete:'off', autocapitalize:'characters', inputmode:'text', 'aria-label':'Join code'});
+  const err = h('p',{class:'note'});
+  const go = () => { const c = cleanCode(input.value); if (c.length !== 6){ err.textContent = 'Codes are 6 characters — check the screen.'; return; } location.search = '?join='+c; };
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $('#app').replaceChildren(h('div',{class:'p'},
+    h('div',{class:'p-center'},
+      h('div',{style:'font-size:3rem'}, '✋'),
+      h('h1',{}, 'Show of Hands'),
+      h('p',{}, 'Enter the code on the screen. No sign-up needed.'),
+      h('div',{style:'width:100%;max-width:320px'}, input, h('button',{class:'btn primary wide', onclick:go}, 'Join'), err)),
+    h('p',{style:'text-align:center'}, h('a',{class:'link', href:'?host'}, 'Hosting? Open the host screen →'))));
+  setTimeout(() => input.focus(), 50);
+}
+
+/* ============================================================
+   HOST
+   ============================================================ */
+function Host(){
+  const KEY = 'soh-host-v1';
+  const defaults = t => ({
+    poll:{options:['Option A','Option B','Option C'], multi:false},
+    words:{maxWords:3},
+    scale:{min:1, max:5, lowLabel:'Not at all', highLabel:'Very'},
+    open:{}, qa:{}
+  })[t];
+  const newQ = (type, prompt) => ({ id:uid(8), type, prompt: prompt||'', ...defaults(type) });
+  const sample = () => [
+    newQ('words','In one word, how are you arriving today?'),
+    Object.assign(newQ('poll','Which of these do you make most often?'), {options:['Music','Images','Writing','Something else']}),
+    newQ('scale','How confident do you feel about today’s topic?'),
+    newQ('open','What’s one thing you’d like to get out of this session?'),
+    newQ('qa','Questions for us?')
+  ];
+  const fresh = () => ({ title:'Untitled session', code:makeCode(), joinBase:'', questions:sample(), cur:0,
+    reveal:false, screenHidden:false, locked:{}, resp:{}, qa:{}, hidden:{} });
+
+  let S = recall(KEY);
+  if (!S || !Array.isArray(S.questions)) S = fresh();
+  S.presenting = false;
+  S.cur = Math.min(S.cur||0, Math.max(0, S.questions.length-1));
+
+  let peer = null, peerStatus = 'connecting';
+  const conns = new Map(); // conn.peer -> {conn, pid}
+  const STATUS = { connecting:'Connecting…', live:'Live', reconnecting:'Reconnecting…', offline:'Offline — check your internet', taken:'Code in use (host open in another tab?) — retrying' };
+
+  /* ---- persistence & updates ---- */
+  let saveT = null;
+  function save(){ clearTimeout(saveT); saveT = setTimeout(() => { const {presenting, ...rest} = S; store(KEY, rest); }, 200); }
+  let bcT = null;
+  function broadcast(){ if (bcT) return; bcT = setTimeout(() => { bcT = null; for (const rec of conns.values()) if (rec.pid) sendView(rec); }, 200); }
+  let liveT = null;
+  function live(){ if (liveT) return; liveT = requestAnimationFrame(() => { liveT = null; updateLive(); }); }
+  function changed(toAll = true){ save(); if (toAll) broadcast(); live(); }
+
+  /* ---- networking ---- */
+  function startPeer(){
+    if (!window.Peer){ peerStatus = 'offline'; live(); return; }
+    peerStatus = 'connecting'; live();
+    peer = new Peer(PREFIX + S.code, { debug: 1 });
+    peer.on('open', () => { peerStatus = 'live'; live(); });
+    peer.on('connection', conn => {
+      conns.set(conn.peer, { conn, pid:null });
+      conn.on('data', d => onMsg(conn, d));
+      const drop = () => { conns.delete(conn.peer); live(); };
+      conn.on('close', drop); conn.on('error', drop);
+    });
+    peer.on('disconnected', () => { peerStatus = 'reconnecting'; live(); setTimeout(() => { if (peer && !peer.destroyed) try { peer.reconnect(); } catch(e){} }, 2000); });
+    peer.on('error', err => {
+      if (err.type === 'unavailable-id'){ peerStatus = 'taken'; live(); peer.destroy(); setTimeout(startPeer, 5000); }
+      else if (['network','server-error','socket-error','socket-closed'].includes(err.type)){ peerStatus = 'offline'; live(); setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch(e){} }, 4000); }
+      else console.warn('peer error', err);
+    });
+  }
+  function restartPeer(){ for (const r of conns.values()) try { r.conn.close(); } catch(e){} conns.clear(); if (peer) try { peer.destroy(); } catch(e){} startPeer(); }
+
+  function sendView(rec){ try { if (rec.conn.open) rec.conn.send(viewFor(rec.pid)); } catch(e){} }
+  function viewFor(pid){
+    const q = S.questions[S.cur], base = { type:'state', title:S.title };
+    if (!S.presenting || !q) return { ...base, waiting:true };
+    const r = S.resp[q.id] || {};
+    const v = { ...base,
+      q: { id:q.id, type:q.type, prompt:q.prompt, options:q.options, multi:q.multi, min:q.min, max:q.max, lowLabel:q.lowLabel, highLabel:q.highLabel, maxWords:q.maxWords },
+      locked: !!S.locked[q.id],
+      mine: q.type === 'open' ? (r[pid]||[]).length : (r[pid] ?? null) };
+    if (S.reveal && q.type !== 'qa') v.results = results(q);
+    if (q.type === 'qa') v.qa = qaItems(q, pid);
+    return v;
+  }
+
+  function onMsg(conn, d){
+    if (!d || typeof d !== 'object') return;
+    let rec = conns.get(conn.peer);
+    if (!rec){ rec = { conn, pid:null }; conns.set(conn.peer, rec); }
+    if (d.type === 'hello'){ rec.pid = String(d.pid || conn.peer).slice(0,40); sendView(rec); live(); return; }
+    const pid = rec.pid; if (!pid) return;
+    const q = S.questions[S.cur];
+    if (!q || q.id !== d.qid || !S.presenting || S.locked[q.id]) { sendView(rec); return; }
+
+    if (d.type === 'answer'){
+      const r = S.resp[q.id] ||= {};
+      if (q.type === 'poll'){
+        let v = (Array.isArray(d.value) ? d.value : [d.value]).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < q.options.length);
+        v = [...new Set(v)]; if (!q.multi) v = v.slice(0,1); if (!v.length) return;
+        r[pid] = v;
+      } else if (q.type === 'words'){
+        const v = (Array.isArray(d.value) ? d.value : []).map(w => String(w).trim().toLowerCase().replace(/\s+/g,' ').slice(0,30)).filter(Boolean).slice(0, q.maxWords||3);
+        if (!v.length) return; r[pid] = v;
+      } else if (q.type === 'scale'){
+        const n = Number(d.value); if (!Number.isInteger(n) || n < q.min || n > q.max) return; r[pid] = n;
+      } else if (q.type === 'open'){
+        const t = String(d.value||'').trim().slice(0,280); if (!t) return;
+        (r[pid] ||= []).push({ id:uid(8), text:t, t:Date.now() }); if (r[pid].length > 20) r[pid].shift();
+      } else return;
+      sendView(rec);
+      changed(S.reveal);
+    } else if (d.type === 'ask' && q.type === 'qa'){
+      const t = String(d.text||'').trim().slice(0,280); if (!t) return;
+      const list = S.qa[q.id] ||= [];
+      if (list.filter(x => x.pid === pid).length >= 10) return;
+      list.push({ id:uid(8), text:t, pid, votes:[], done:false, t:Date.now() });
+      changed();
+    } else if (d.type === 'vote' && q.type === 'qa'){
+      const it = (S.qa[q.id]||[]).find(x => x.id === d.id); if (!it) return;
+      const i = it.votes.indexOf(pid); i >= 0 ? it.votes.splice(i,1) : it.votes.push(pid);
+      changed();
+    }
+  }
+
+  /* ---- results ---- */
+  function results(q){
+    const r = S.resp[q.id] || {}, hid = new Set(S.hidden[q.id] || []), pids = Object.keys(r);
+    switch (q.type){
+      case 'poll': { const counts = q.options.map(() => 0); pids.forEach(p => r[p].forEach(i => { if (i < counts.length) counts[i]++; })); return { kind:'poll', options:q.options, counts, total:pids.length }; }
+      case 'words': { const f = new Map(); pids.forEach(p => r[p].forEach(w => { if (!hid.has(w)) f.set(w, (f.get(w)||0)+1); })); return { kind:'words', words:[...f].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])), total:pids.length }; }
+      case 'scale': { const counts = []; for (let v = q.min; v <= q.max; v++) counts.push(0); let sum = 0, n = 0; pids.forEach(p => { const v = r[p]; if (v >= q.min && v <= q.max){ counts[v-q.min]++; sum += v; n++; } }); return { kind:'scale', min:q.min, max:q.max, counts, avg: n ? sum/n : 0, total:n, lowLabel:q.lowLabel, highLabel:q.highLabel }; }
+      case 'open': { const items = []; pids.forEach(p => r[p].forEach(it => { if (!hid.has(it.id)) items.push(it); })); items.sort((a,b) => b.t-a.t); return { kind:'open', items: items.slice(0,150).map(({id,text}) => ({id,text})), total:items.length }; }
+      case 'qa': return { kind:'qa', items: qaItems(q, null), total:(S.qa[q.id]||[]).length };
+    }
+  }
+  function qaItems(q, pid){
+    const hid = new Set(S.hidden[q.id] || []);
+    return (S.qa[q.id] || []).filter(it => !hid.has(it.id))
+      .map(it => ({ id:it.id, text:it.text, votes:it.votes.length, done:!!it.done, t:it.t, voted: pid ? it.votes.includes(pid) : false, mine: pid ? it.pid === pid : false }))
+      .sort((a,b) => (a.done-b.done) || (b.votes-a.votes) || (a.t-b.t));
+  }
+  function responseCount(q){
+    if (q.type === 'qa') return (S.qa[q.id]||[]).length;
+    const r = S.resp[q.id] || {};
+    if (q.type === 'open') return Object.values(r).reduce((s,a) => s + a.length, 0);
+    return Object.keys(r).length;
+  }
+  function participantCount(){ const s = new Set(); for (const r of conns.values()) if (r.pid && r.conn.open !== false) s.add(r.pid); return s.size; }
+
+  /* ---- moderation ---- */
+  function hideItem(q, id){ (S.hidden[q.id] ||= []).push(id); changed(); renderHost(); }
+  function restoreHidden(q){ delete S.hidden[q.id]; changed(); renderHost(); }
+  function toggleDone(q, id){ const it = (S.qa[q.id]||[]).find(x => x.id === id); if (it){ it.done = !it.done; changed(); } }
+
+  /* ---- question ops ---- */
+  function addQ(type){ S.questions.push(newQ(type)); S.cur = S.questions.length-1; changed(); renderHost(); setTimeout(() => { const t = $('.edit textarea'); if (t) t.focus(); }, 30); }
+  function move(i, d){ const j = i+d; if (j < 0 || j >= S.questions.length) return; const [q] = S.questions.splice(i,1); S.questions.splice(j,0,q); S.cur = j; changed(); renderHost(); }
+  function dup(i){ const q = JSON.parse(JSON.stringify(S.questions[i])); q.id = uid(8); S.questions.splice(i+1,0,q); S.cur = i+1; changed(); renderHost(); }
+  function del(i){
+    const q = S.questions[i];
+    if (!confirm(`Delete “${q.prompt || 'Untitled'}”${responseCount(q) ? ' and its responses' : ''}?`)) return;
+    S.questions.splice(i,1); delete S.resp[q.id]; delete S.qa[q.id]; delete S.hidden[q.id]; delete S.locked[q.id];
+    S.cur = Math.max(0, Math.min(S.cur, S.questions.length-1)); changed(); renderHost();
+  }
+
+  /* ---- presenting ---- */
+  function setPresenting(on){
+    if (on && !S.questions.length){ alert('Add a question first.'); return; }
+    S.presenting = on;
+    if (!on && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    changed(); renderHost(); window.scrollTo(0,0);
+  }
+  function go(d){ const j = Math.max(0, Math.min(S.questions.length-1, S.cur+d)); if (j === S.cur) return; S.cur = j; changed(); renderHost(); }
+  function toggleFS(){ if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); else document.documentElement.requestFullscreen?.().catch(()=>{}); }
+  document.addEventListener('keydown', e => {
+    if (!S.presenting || e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const q = S.questions[S.cur];
+    if (['ArrowRight','PageDown',' '].includes(e.key)){ e.preventDefault(); go(1); }
+    else if (['ArrowLeft','PageUp'].includes(e.key)){ e.preventDefault(); go(-1); }
+    else if (e.key === 'f') toggleFS();
+    else if (e.key === 'h'){ S.screenHidden = !S.screenHidden; changed(false); renderHost(); }
+    else if (e.key === 'l' && q){ S.locked[q.id] = !S.locked[q.id]; changed(); renderHost(); }
+    else if (e.key === 'q') showBigQR();
+  });
+
+  /* ---- session tools ---- */
+  const joinBase = () => S.joinBase || baseUrl();
+  const joinLink = () => joinBase() + '?join=' + S.code;
+  const prettyUrl = u => u.replace(/^https?:\/\//,'').replace(/\/index\.html$/,'/').replace(/\/$/,'');
+  function showBigQR(){
+    const wrap = h('div',{class:'qrwrap'}); wrap.innerHTML = qrSvg(joinLink()) || '<p style="padding:2rem">QR library didn’t load</p>';
+    const ov = h('div',{class:'bigqr', onclick:() => ov.remove()}, wrap,
+      h('p',{}, 'or go to ', h('b',{}, prettyUrl(joinBase()))), h('p',{}, 'and enter ', h('b',{class:'mono'}, fmtCode(S.code))));
+    document.body.append(ov);
+  }
+  function download(name, text, type){
+    const a = h('a',{href:URL.createObjectURL(new Blob([text],{type})), download:name}); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const slug = () => (S.title || 'session').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'session';
+  function exportCSV(){
+    const ids = new Map(), anon = p => { if (!ids.has(p)) ids.set(p, 'P'+(ids.size+1)); return ids.get(p); };
+    const rows = [['Q#','Question','Type','Participant','Response','Upvotes','Hidden']];
+    S.questions.forEach((q,i) => {
+      const r = S.resp[q.id] || {}, hid = new Set(S.hidden[q.id]||[]), pre = [i+1, q.prompt, TYPES[q.type]];
+      if (q.type === 'qa') (S.qa[q.id]||[]).forEach(it => rows.push([...pre, anon(it.pid), it.text, it.votes.length, hid.has(it.id)?'yes':'']));
+      else for (const [p,v] of Object.entries(r)){
+        if (q.type === 'poll') rows.push([...pre, anon(p), v.map(x => q.options[x]).join('; '), '', '']);
+        else if (q.type === 'words') rows.push([...pre, anon(p), v.join('; '), '', v.some(w => hid.has(w))?'some':'']);
+        else if (q.type === 'scale') rows.push([...pre, anon(p), v, '', '']);
+        else if (q.type === 'open') v.forEach(it => rows.push([...pre, anon(p), it.text, '', hid.has(it.id)?'yes':'']));
+      }
+    });
+    const csv = rows.map(r => r.map(c => { const s = String(c ?? ''); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }).join(',')).join('\n');
+    download(slug()+'-results.csv', '﻿'+csv, 'text/csv');
+  }
+  function saveSession(withResponses){
+    const {presenting, code, ...rest} = S;
+    const data = withResponses ? rest : { title:S.title, joinBase:S.joinBase, questions:S.questions };
+    download(slug()+(withResponses?'-with-results':'')+'.json', JSON.stringify({ showOfHands:1, ...data }, null, 2), 'application/json');
+  }
+  function loadSession(){
+    const inp = h('input',{type:'file', accept:'.json,application/json'});
+    inp.onchange = async () => {
+      try {
+        const d = JSON.parse(await inp.files[0].text());
+        if (!Array.isArray(d.questions)) throw 0;
+        if (!confirm('Replace the current questions (and responses) with this file?')) return;
+        const keep = { code:S.code };
+        S = { ...fresh(), ...d, ...keep, presenting:false, cur:0 };
+        S.questions = S.questions.filter(q => q && TYPES[q.type]).map(q => ({ ...defaults(q.type), ...q, id:q.id || uid(8) }));
+        delete S.showOfHands; changed(); renderHost();
+      } catch(e){ alert('That file doesn’t look like a Show of Hands session.'); }
+    };
+    inp.click();
+  }
+  function setJoinBase(){
+    const v = prompt('Public web address of this page (what participants will open). Leave blank to use the current address.', S.joinBase || baseUrl());
+    if (v === null) return;
+    S.joinBase = v.trim().replace(/\?.*$/,''); if (S.joinBase === baseUrl()) S.joinBase = '';
+    changed(false); renderHost();
+  }
+  function closeMenu(){ const m = $('details.menu'); if (m) m.open = false; }
+  const mi = (label, fn) => h('button',{onclick:() => { closeMenu(); fn(); }}, label);
+
+  /* ---- views ---- */
+  const app = $('#app');
+  function renderHost(){
+    const kids = [];
+    if (location.protocol === 'file:' && !S.joinBase)
+      kids.push(h('div',{class:'banner'}, 'You’ve opened this file from your computer, so participants can’t reach the join link. Put this file online (e.g. GitHub Pages or your own site) and open it from there — or set the public address in Session ▾ → Join address.'));
+    if (S.presenting) kids.push(stage()); else kids.push(topbar(), editor());
+    app.replaceChildren(...kids);
+    updateLive();
+  }
+
+  function topbar(){
+    return h('header',{class:'top'},
+      h('div',{class:'brand'}, h('span',{class:'logo'}, '✋'),
+        h('input',{class:'title-in', value:S.title, 'aria-label':'Session title', oninput:e => { S.title = e.target.value; changed(); }})),
+      h('div',{class:'top-mid'},
+        h('span',{class:'status', id:'status'}),
+        h('span',{class:'pill mono', title:'Join code'}, fmtCode(S.code)),
+        h('span',{class:'count', id:'count'})),
+      h('div',{class:'top-actions'},
+        h('details',{class:'menu'}, h('summary',{class:'btn ghost'}, 'Session ▾'),
+          h('div',{class:'menu-pop'},
+            mi('Copy join link', () => navigator.clipboard?.writeText(joinLink()).then(() => alert('Copied:\n'+joinLink()), () => prompt('Join link:', joinLink()))),
+            mi('Show big QR code', showBigQR),
+            mi('Join address…', setJoinBase),
+            h('hr'),
+            mi('Download results (CSV)', exportCSV),
+            mi('Save questions (.json)', () => saveSession(false)),
+            mi('Save questions + results (.json)', () => saveSession(true)),
+            mi('Open a saved session…', loadSession),
+            h('hr'),
+            mi('Clear all responses', () => { if (confirm('Clear every response in this session?')){ S.resp = {}; S.qa = {}; S.hidden = {}; S.locked = {}; changed(); renderHost(); } }),
+            mi('New join code', () => { if (confirm('Anyone connected will be disconnected and need the new code. Continue?')){ S.code = makeCode(); changed(false); restartPeer(); renderHost(); } }),
+            mi('New blank session', () => { if (confirm('Start over with sample questions? Download your results first if you need them.')){ const code = S.code; S = fresh(); S.code = code; S.presenting = false; changed(); renderHost(); } }))),
+        h('button',{class:'btn accent', onclick:() => setPresenting(true)}, 'Present ▶')));
+  }
+
+  function buildList(){
+    return h('aside',{class:'qlist'},
+      h('div',{class:'qlist-head'}, h('h2',{}, 'Questions'), h('span',{class:'count'}, S.questions.length)),
+      S.questions.map((q,i) => h('div',{class:'qitem'+(i===S.cur?' sel':''), onclick:() => { if (S.cur !== i){ S.cur = i; changed(false); renderHost(); } }},
+        h('span',{class:'qnum mono'}, i+1),
+        h('div',{class:'qmeta'}, h('span',{class:'qtype'}, TYPES[q.type]), h('span',{class:'qprompt'}, q.prompt || 'Untitled')),
+        h('span',{class:'qcount mono', 'data-q':q.id}, responseCount(q) || ''))),
+      h('div',{class:'add-row'}, Object.entries(TYPES).map(([k,v]) => h('button',{class:'btn', onclick:() => addQ(k)}, '+ '+v))));
+  }
+  function refreshList(){ const a = $('.qlist'); if (a) a.replaceWith(buildList()); }
+
+  function editor(){
+    const q = S.questions[S.cur];
+    return h('main',{class:'editor'}, buildList(),
+      h('section',{class:'edit'},
+        q ? editForm(q) : h('p',{class:'empty'}, 'Add a question to get started.'),
+        q && h('div',{class:'preview'},
+          h('div',{class:'preview-head'}, h('h3',{}, 'Results so far'), h('span',{class:'mono count', id:'rcount'})),
+          h('div',{id:'results'}))));
+  }
+
+  function editForm(q){
+    const i = S.cur;
+    const icon = (txt, title, fn, dis) => h('button',{class:'icon', title, 'aria-label':title, onclick:fn, disabled:dis}, txt);
+    const f = h('div',{class:'form'},
+      h('div',{class:'form-row'},
+        h('label',{}, 'Type', h('select',{class:'in', onchange:e => {
+          if (responseCount(q) && !confirm('Changing the type clears this question’s responses. Continue?')){ e.target.value = q.type; return; }
+          const t = e.target.value;
+          for (const k of ['options','multi','maxWords','min','max','lowLabel','highLabel']) delete q[k];
+          Object.assign(q, defaults(t), { type:t });
+          delete S.resp[q.id]; delete S.qa[q.id]; delete S.hidden[q.id];
+          changed(); renderHost();
+        }}, Object.entries(TYPES).map(([k,v]) => h('option',{value:k, selected:k===q.type}, v)))),
+        h('div',{class:'q-tools'},
+          icon('↑','Move up',() => move(i,-1), i===0),
+          icon('↓','Move down',() => move(i,1), i===S.questions.length-1),
+          icon('⧉','Duplicate',() => dup(i)),
+          icon('✕','Delete',() => del(i)))),
+      h('label',{}, 'Question', h('textarea',{class:'in', rows:2, placeholder:'Type your question…', oninput:e => { q.prompt = e.target.value; changed(); refreshList(); }}, q.prompt)));
+
+    const upd = (fn, rerender) => e => { fn(e); changed(); if (rerender) renderHost(); };
+    if (q.type === 'poll'){
+      f.append(
+        h('label',{}, 'Options — one per line (up to 10)', h('textarea',{class:'in', rows:Math.max(3,q.options.length+1),
+          oninput:upd(e => { q.options = e.target.value.split('\n').map(s => s.trim()).filter(Boolean).slice(0,10); })}, q.options.join('\n'))),
+        h('label',{class:'check'}, h('input',{type:'checkbox', checked:!!q.multi, onchange:upd(e => { q.multi = e.target.checked; })}), 'Let people pick more than one'));
+    } else if (q.type === 'words'){
+      f.append(h('label',{}, 'Words per person', h('select',{class:'in', onchange:upd(e => { q.maxWords = +e.target.value; })},
+        [1,2,3].map(n => h('option',{value:n, selected:n===(q.maxWords||3)}, n)))),
+        h('p',{class:'hint'}, 'Words are lower-cased and grouped. Click a word on the results to hide it.'));
+    } else if (q.type === 'scale'){
+      f.append(h('div',{class:'grid2'},
+        h('label',{}, 'From', h('select',{class:'in', onchange:upd(e => { q.min = +e.target.value; }, true)}, [0,1].map(n => h('option',{value:n, selected:n===q.min}, n)))),
+        h('label',{}, 'To', h('select',{class:'in', onchange:upd(e => { q.max = +e.target.value; }, true)}, [3,4,5,6,7,8,9,10].map(n => h('option',{value:n, selected:n===q.max}, n)))),
+        h('label',{}, 'Low label', h('input',{class:'in', value:q.lowLabel||'', oninput:upd(e => { q.lowLabel = e.target.value; })})),
+        h('label',{}, 'High label', h('input',{class:'in', value:q.highLabel||'', oninput:upd(e => { q.highLabel = e.target.value; })}))));
+    } else if (q.type === 'open'){
+      f.append(h('p',{class:'hint'}, 'People can send several short answers (up to 280 characters each). Hover a card on the results to hide it.'));
+    } else if (q.type === 'qa'){
+      f.append(h('p',{class:'hint'}, 'People ask questions and upvote each other’s. Mark them answered or hide them as you go.'));
+    }
+    return f;
+  }
+
+  function stage(){
+    const q = S.questions[S.cur];
+    const qr = h('button',{class:'qr', title:'Enlarge QR code (Q)', onclick:showBigQR}); qr.innerHTML = qrSvg(joinLink());
+    const hiddenN = (S.hidden[q.id]||[]).length;
+    return h('div',{class:'stage'},
+      h('div',{class:'join'}, qr,
+        h('div',{class:'join-text'},
+          h('div',{}, 'Join at ', h('b',{}, prettyUrl(joinBase()))),
+          h('div',{class:'join-code'}, 'with code ', h('b',{class:'mono'}, fmtCode(S.code)))),
+        h('div',{class:'stage-meta'}, h('span',{class:'status', id:'status'}), h('span',{class:'count', id:'count'}), h('span',{class:'count mono', id:'rcount'}))),
+      h('div',{class:'stage-main'},
+        h('div',{class:'stage-type'}, `${S.cur+1} / ${S.questions.length} · ${TYPES[q.type]}`, S.locked[q.id] && h('span',{class:'tag'}, 'Closed')),
+        h('h1',{class:'prompt'}, q.prompt || 'Untitled'),
+        h('div',{id:'results', class:'stage-results'})),
+      h('div',{class:'controls'},
+        h('button',{class:'btn', onclick:() => go(-1), disabled:S.cur===0}, '← Prev'),
+        h('button',{class:'btn', title:'L', onclick:() => { S.locked[q.id] = !S.locked[q.id]; changed(); renderHost(); }}, S.locked[q.id] ? 'Reopen responses' : 'Close responses'),
+        h('button',{class:'btn', title:'H', onclick:() => { S.screenHidden = !S.screenHidden; changed(false); renderHost(); }}, S.screenHidden ? 'Show results' : 'Hide results'),
+        q.type !== 'qa' && h('button',{class:'btn'+(S.reveal?' primary':''), title:'Show results on participants’ phones', onclick:() => { S.reveal = !S.reveal; changed(); renderHost(); }}, 'Results on phones: '+(S.reveal?'on':'off')),
+        hiddenN > 0 && h('button',{class:'btn ghost', onclick:() => restoreHidden(q)}, `Restore ${hiddenN} hidden`),
+        h('span',{class:'spacer'}),
+        h('button',{class:'btn ghost', title:'F', onclick:toggleFS}, '⛶ Fullscreen'),
+        h('button',{class:'btn ghost', onclick:() => setPresenting(false)}, 'Exit'),
+        h('button',{class:'btn primary', onclick:() => go(1), disabled:S.cur>=S.questions.length-1}, 'Next →')));
+  }
+
+  function updateLive(){
+    const st = $('#status'); if (st){ st.textContent = STATUS[peerStatus] || peerStatus; st.dataset.s = peerStatus; }
+    const c = $('#count'); if (c){ const n = participantCount(); c.textContent = `${n} ${n===1?'person':'people'} joined`; }
+    const q = S.questions[S.cur];
+    const rc = $('#rcount'); if (rc && q){ const n = responseCount(q); rc.textContent = q.type === 'qa' ? plural(n,'question') : plural(n,'response'); }
+    document.querySelectorAll('.qcount[data-q]').forEach(el => { const qq = S.questions.find(x => x.id === el.dataset.q); if (qq) el.textContent = responseCount(qq) || ''; });
+    const box = $('#results');
+    if (box && q){
+      if (S.presenting && S.screenHidden) box.replaceChildren(emptyBox('Results hidden — press H to show', true));
+      else box.replaceChildren(renderResults(results(q), { big:S.presenting, host:true, onHide:id => hideItem(q,id), onDone:id => toggleDone(q,id) }));
+    }
+  }
+
+  document.title = 'Host · Show of Hands';
+  renderHost();
+  startPeer();
+  window.addEventListener('beforeunload', () => { const {presenting, ...rest} = S; store(KEY, rest); });
+}
+
+/* ============================================================
+   PARTICIPANT
+   ============================================================ */
+function Participant(code){
+  let pid = recall('soh-pid'); if (!pid){ pid = uid(14); store('soh-pid', pid); }
+  let peer = null, conn = null, view = null, status = 'connecting', retryT = null, curKey = null, widget = null, everConnected = false;
+  const app = $('#app');
+  const STATUS = { connecting:'Connecting…', ok:'Connected', lost:'Reconnecting…', notfound:'Waiting for the host…', offline:'No connection — retrying' };
+
+  function setStatus(s){ status = s; const el = $('#pstatus'); if (el){ el.textContent = STATUS[s]; el.dataset.s = s; } if (!view) render(); }
+  function send(msg){ if (conn && conn.open){ try { conn.send(msg); return true; } catch(e){} } return false; }
+
+  function connect(){
+    if (!window.Peer){ setStatus('offline'); retry(); return; }
+    if (peer && !peer.destroyed && peer.open){ openConn(); return; }
+    try { peer && peer.destroy(); } catch(e){}
+    peer = new Peer({ debug:1 });
+    peer.on('open', openConn);
+    peer.on('disconnected', () => { setTimeout(() => { if (peer && !peer.destroyed) try { peer.reconnect(); } catch(e){} }, 1500); });
+    peer.on('error', e => { setStatus(e.type === 'peer-unavailable' ? 'notfound' : 'offline'); retry(); });
+  }
+  function openConn(){
+    try { conn && conn.close(); } catch(e){}
+    const c = peer.connect(PREFIX + code, { reliable:true });
+    conn = c;
+    c.on('open', () => { everConnected = true; setStatus('ok'); c.send({ type:'hello', pid }); });
+    c.on('data', d => { if (d && d.type === 'state'){ view = d; render(); } });
+    const lost = () => { if (conn === c){ setStatus('lost'); retry(); } };
+    c.on('close', lost); c.on('error', lost);
+    setTimeout(() => { if (conn === c && !c.open){ setStatus(everConnected ? 'lost' : 'notfound'); retry(); } }, 8000);
+  }
+  function retry(){ clearTimeout(retryT); retryT = setTimeout(() => { if (conn && conn.open) return; connect(); }, 3000); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !(conn && conn.open)) connect(); });
+
+  function shell(title, ...content){
+    return h('div',{class:'p'},
+      h('div',{class:'p-head'}, h('span',{class:'t'}, title || 'Show of Hands'), h('span',{class:'status', id:'pstatus', 'data-s':status}, STATUS[status])),
+      ...content);
+  }
+
+  function render(){
+    if (!view){
+      curKey = null;
+      app.replaceChildren(shell('Show of Hands', h('div',{class:'p-center'}, h('div',{class:'spin'}),
+        h('p',{}, status === 'notfound' ? `Looking for session ${fmtCode(code)}… make sure the host screen is open.` : 'Connecting…'),
+        h('a',{class:'link', href:'?'}, 'Wrong code?'))));
+      return;
+    }
+    if (view.waiting){
+      if (curKey !== 'wait'){ curKey = 'wait'; widget = null;
+        app.replaceChildren(shell(view.title, h('div',{class:'p-center'}, h('div',{style:'font-size:3rem'}, '✋'), h('h1',{}, 'You’re in'), h('p',{}, 'Hang tight — the next question will appear here.')))); }
+      else { const t = $('.p-head .t'); if (t) t.textContent = view.title; }
+      return;
+    }
+    const q = view.q;
+    const key = JSON.stringify([q.id, q.type, q.prompt, q.options, q.multi, q.min, q.max, q.maxWords, q.lowLabel, q.highLabel]);
+    if (key !== curKey){
+      curKey = key;
+      widget = ({ poll:wPoll, words:wWords, scale:wScale, open:wOpen, qa:wQA })[q.type](q);
+      app.replaceChildren(shell(view.title, h('div',{class:'p-prompt'}, q.prompt), widget.el));
+    }
+    const t = $('.p-head .t'); if (t) t.textContent = view.title;
+    widget.update(view);
+  }
+
+  const resultsBox = () => h('div',{class:'p-results'});
+  function paintResults(box, v){ box.replaceChildren(...(v.results ? [h('h3',{}, 'Live results'), renderResults(v.results)] : [])); }
+  const closedMsg = 'Responses are closed for this one.';
+  const offlineMsg = 'Not connected — reconnecting, try again in a moment.';
+
+  function wPoll(q){
+    let sel = new Set(), locked = false, mine = null;
+    const note = h('p',{class:'note'}), res = resultsBox();
+    const opts = q.options.map((o,i) => h('button',{class:'opt', onclick:() => {
+      if (locked) return;
+      if (q.multi){ sel.has(i) ? sel.delete(i) : sel.add(i); paint(); }
+      else { sel = new Set([i]); paint(); submit(); }
+    }}, h('span',{class:'opt-dot'}), h('span',{}, o)));
+    const btn = q.multi ? h('button',{class:'btn primary wide', onclick:() => submit()}, 'Send') : null;
+    function submit(){ if (!sel.size) return; if (!send({ type:'answer', qid:q.id, value:[...sel] })){ note.className = 'note'; note.textContent = offlineMsg; return; } note.className = 'note'; note.textContent = 'Sending…'; }
+    const same = () => mine && mine.length === sel.size && mine.every(i => sel.has(i));
+    function paint(){
+      opts.forEach((b,i) => { b.classList.toggle('on', sel.has(i)); b.disabled = locked; });
+      if (btn){ btn.disabled = locked || !sel.size || same(); btn.textContent = mine ? 'Update' : 'Send'; }
+    }
+    return { el:h('div',{class:'w'+(q.multi?' multi':'')}, h('div',{class:'opts'}, opts), btn, note, res),
+      update(v){
+        locked = v.locked; const prev = mine; mine = Array.isArray(v.mine) ? v.mine : null;
+        if (mine && (!prev || !q.multi || same() || JSON.stringify(prev) !== JSON.stringify(mine))) sel = new Set(mine);
+        if (locked){ note.className = 'note'; note.textContent = closedMsg; }
+        else if (mine){ note.className = 'note ok'; note.textContent = 'Vote in ✓ — you can change it.'; }
+        else if (note.textContent !== 'Sending…' && note.textContent !== offlineMsg) note.textContent = q.multi ? 'Pick one or more, then send.' : '';
+        paint(); paintResults(res, v);
+      } };
+  }
+
+  function wWords(q){
+    const n = q.maxWords || 3, note = h('p',{class:'note'}), res = resultsBox();
+    const ins = Array.from({length:n}, (_,i) => h('input',{class:'in', maxlength:30, placeholder: n>1 ? `Word ${i+1}` : 'Your word', autocomplete:'off', enterkeyhint: i<n-1 ? 'next' : 'send'}));
+    ins.forEach((inp,i) => inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); i < n-1 ? ins[i+1].focus() : submit(); } }));
+    const btn = h('button',{class:'btn primary wide', onclick:() => submit()}, 'Send');
+    let locked = false;
+    function submit(){
+      const vals = ins.map(x => x.value.trim()).filter(Boolean); if (!vals.length || locked) return;
+      if (!send({ type:'answer', qid:q.id, value:vals })){ note.className = 'note'; note.textContent = offlineMsg; return; }
+      ins.forEach(x => x.value = ''); note.className = 'note'; note.textContent = 'Sending…';
+    }
+    return { el:h('div',{class:'w'}, h('div',{class:'words-in'}, ins), btn, note, res),
+      update(v){
+        locked = v.locked; ins.forEach(x => x.disabled = locked); btn.disabled = locked;
+        if (locked){ note.className = 'note'; note.textContent = closedMsg; }
+        else if (Array.isArray(v.mine)){ note.className = 'note ok'; note.textContent = `Sent ✓  “${v.mine.join('”, “')}” — send again to replace.`; }
+        else if (note.textContent === 'Sending…') {}
+        else note.textContent = n > 1 ? `Up to ${n} words.` : '';
+        paintResults(res, v);
+      } };
+  }
+
+  function wScale(q){
+    const note = h('p',{class:'note'}), res = resultsBox(); let locked = false;
+    const btns = []; for (let x = q.min; x <= q.max; x++){ const val = x; btns.push(h('button',{class:'mono', onclick:() => {
+      if (locked) return; btns.forEach(b => b.classList.toggle('on', b === btn)); if (!send({ type:'answer', qid:q.id, value:val })){ note.className='note'; note.textContent = offlineMsg; } }}, x)); const btn = btns[btns.length-1]; }
+    return { el:h('div',{class:'w'}, h('div',{class:'scale-btns'}, btns),
+        (q.lowLabel || q.highLabel) && h('div',{class:'scale-ends'}, h('span',{}, q.lowLabel ? `${q.min} = ${q.lowLabel}` : ''), h('span',{}, q.highLabel ? `${q.max} = ${q.highLabel}` : '')),
+        note, res),
+      update(v){
+        locked = v.locked; btns.forEach((b,i) => { b.disabled = locked; b.classList.toggle('on', v.mine === q.min+i); });
+        if (locked){ note.className = 'note'; note.textContent = closedMsg; }
+        else if (v.mine != null){ note.className = 'note ok'; note.textContent = 'Sent ✓ — tap another to change.'; }
+        else note.textContent = '';
+        paintResults(res, v);
+      } };
+  }
+
+  function wOpen(q){
+    const ta = h('textarea',{class:'in', rows:4, maxlength:280, placeholder:'Type your answer…'});
+    const count = h('div',{class:'count', style:'text-align:right;margin-top:.3rem'}, '0 / 280');
+    ta.addEventListener('input', () => { count.textContent = `${ta.value.length} / 280`; });
+    const note = h('p',{class:'note'}), res = resultsBox(); let locked = false;
+    const btn = h('button',{class:'btn primary wide', onclick:() => {
+      const t = ta.value.trim(); if (!t || locked) return;
+      if (!send({ type:'answer', qid:q.id, value:t })){ note.className='note'; note.textContent = offlineMsg; return; }
+      ta.value = ''; count.textContent = '0 / 280'; note.className = 'note'; note.textContent = 'Sending…';
+    }}, 'Send');
+    return { el:h('div',{class:'w'}, ta, count, btn, note, res),
+      update(v){
+        locked = v.locked; ta.disabled = btn.disabled = locked;
+        if (locked){ note.className = 'note'; note.textContent = closedMsg; }
+        else if (v.mine > 0){ note.className = 'note ok'; note.textContent = `Sent ✓ (${v.mine}) — add another if you like.`; }
+        paintResults(res, v);
+      } };
+  }
+
+  function wQA(q){
+    const ta = h('textarea',{class:'in', rows:3, maxlength:280, placeholder:'Ask a question…'});
+    const note = h('p',{class:'note'}), list = h('div',{class:'p-qa'}); let locked = false;
+    const btn = h('button',{class:'btn primary wide', onclick:() => {
+      const t = ta.value.trim(); if (!t || locked) return;
+      if (!send({ type:'ask', qid:q.id, text:t })){ note.className='note'; note.textContent = offlineMsg; return; }
+      ta.value = ''; note.className = 'note ok'; note.textContent = 'Sent ✓ — upvote questions you want answered.';
+    }}, 'Ask');
+    return { el:h('div',{class:'w'}, ta, btn, note, list),
+      update(v){
+        locked = v.locked; ta.disabled = btn.disabled = locked;
+        if (locked){ note.className = 'note'; note.textContent = 'Questions are closed.'; }
+        const items = v.qa || [];
+        list.replaceChildren(...(items.length ? items.map(it => h('div',{class:'qi'+(it.done?' done':'')},
+          h('button',{class:'vote'+(it.voted?' on':''), disabled:locked, 'aria-label':'Upvote', onclick:() => send({ type:'vote', qid:q.id, id:it.id })}, h('span',{}, '▲'), h('span',{class:'mono'}, it.votes)),
+          h('div',{class:'qt'}, it.text, (it.mine || it.done) && h('span',{class:'mine'}, [it.mine && 'You asked this', it.done && 'Answered'].filter(Boolean).join(' · ')))))
+          : [h('p',{class:'note'}, 'No questions yet — be the first.')]));
+      } };
+  }
+
+  document.title = 'Join · Show of Hands';
+  render();
+  connect();
+}
+</script>
+</body>
+</html>
