@@ -336,14 +336,7 @@ function Host(){
     open:{}, qa:{}
   })[t];
   const newQ = (type, prompt) => ({ id:uid(8), type, prompt: prompt||'', ...defaults(type) });
-  const sample = () => [
-    newQ('words','In one word, how are you arriving today?'),
-    Object.assign(newQ('poll','Which of these do you make most often?'), {options:['Music','Images','Writing','Something else']}),
-    newQ('scale','How confident do you feel about today’s topic?'),
-    newQ('open','What’s one thing you’d like to get out of this session?'),
-    newQ('qa','Questions for us?')
-  ];
-  const fresh = () => ({ title:'Untitled session', code:makeCode(), joinBase:'', questions:sample(), cur:0,
+  const fresh = () => ({ title:'Untitled session', code:makeCode(), joinBase:'', questions:[], cur:0,
     reveal:false, screenHidden:false, locked:{}, resp:{}, qa:{}, hidden:{} });
 
   let S = recall(KEY);
@@ -592,7 +585,7 @@ function Host(){
             h('hr'),
             mi('Clear all responses', () => { if (confirm('Clear every response in this session?')){ S.resp = {}; S.qa = {}; S.hidden = {}; S.locked = {}; changed(); renderHost(); } }),
             mi('New join code', () => { if (confirm('Anyone connected will be disconnected and need the new code. Continue?')){ S.code = makeCode(); changed(false); restartPeer(); renderHost(); } }),
-            mi('New blank session', () => { if (confirm('Start over with sample questions? Download your results first if you need them.')){ const code = S.code; S = fresh(); S.code = code; S.presenting = false; changed(); renderHost(); } }))),
+            mi('New blank session', () => { if (confirm('Start a new empty session? This removes all questions and responses — download your results first if you need them.')){ const code = S.code; S = fresh(); S.code = code; S.presenting = false; changed(); renderHost(); } }))),
         h('button',{class:'btn accent', onclick:() => setPresenting(true)}, 'Present ▶')));
   }
 
@@ -611,7 +604,7 @@ function Host(){
     const q = S.questions[S.cur];
     return h('main',{class:'editor'}, buildList(),
       h('section',{class:'edit'},
-        q ? editForm(q) : h('p',{class:'empty'}, 'Add a question to get started.'),
+        q ? editForm(q) : h('div',{class:'empty'}, h('p',{style:'margin:0 0 .4rem;font-weight:600;color:var(--ink)'}, 'No questions yet'), 'Pick a question type on the left to add your first one.'),
         q && h('div',{class:'preview'},
           h('div',{class:'preview-head'}, h('h3',{}, 'Results so far'), h('span',{class:'mono count', id:'rcount'})),
           h('div',{id:'results'}))));
