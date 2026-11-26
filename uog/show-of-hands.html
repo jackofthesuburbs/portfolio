@@ -229,6 +229,17 @@ details.menu > summary::-webkit-details-marker{display:none}
   .stage-meta{align-items:flex-start}
   .controls{padding:1rem}
 }
+/* ---------- promo card (host only) ---------- */
+.promo{position:fixed;right:1.2rem;bottom:1.2rem;z-index:60;width:300px;max-width:calc(100vw - 2.4rem);background:#fff;border:1px solid var(--line);border-radius:2rem;padding:1rem;display:flex;gap:1rem;align-items:center;animation:promo-in .5s cubic-bezier(.2,.8,.2,1)}
+.promo img{width:84px;height:84px;border-radius:1.2rem;object-fit:cover;flex:none;background:var(--cream)}
+.promo-body{flex:1;min-width:0}
+.promo-kicker{font-size:.8rem;color:var(--mute)}
+.promo-title{font-size:1.1rem;margin:.1rem 0 .1rem}
+.promo-artist{font-size:.85rem;color:var(--mute);margin-bottom:.6rem}
+.promo .btn{display:inline-block;padding:.4rem .9rem;font-size:.85rem}
+.promo-x{position:absolute;top:-.6rem;right:-.6rem;width:2rem;height:2rem;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:1rem;line-height:1}
+.promo-x:hover{background:var(--cream)}
+@keyframes promo-in{from{transform:translateY(1.5rem);opacity:0}to{transform:none;opacity:1}}
 </style>
 </head>
 <body>
@@ -514,6 +525,7 @@ function Host(){
     S.presenting = on;
     if (!on && document.fullscreenElement) document.exitFullscreen().catch(()=>{});
     changed(); renderHost(); window.scrollTo(0,0);
+    if (!on) showPromo();   // if it came due mid-presentation, show it once they're back
   }
   function go(d){ const j = Math.max(0, Math.min(S.questions.length-1, S.cur+d)); if (j === S.cur) return; S.cur = j; changed(); renderHost(); }
   function toggleFS(){ if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); else document.documentElement.requestFullscreen?.().catch(()=>{}); }
@@ -728,6 +740,29 @@ function Host(){
       else box.replaceChildren(renderResults(results(q), { big:S.presenting, host:true, onHide:id => hideItem(q,id), onDone:id => toggleDone(q,id) }));
     }
   }
+
+  /* ---- promo: shown once, 30s after the host screen opens ---- */
+  const PROMO = { url:'https://jackofthesuburbs.bandcamp.com/track/athleisure-2', img:'https://f4.bcbits.com/img/a2693596475_5.jpg',
+                  kicker:'New single', title:'Athleisure', artist:'jack of the suburbs' };
+  const PROMO_KEY = 'soh-promo-shown';
+  let promoDue = false;
+  const promoSeen = () => { try { return sessionStorage.getItem(PROMO_KEY) === '1'; } catch(e){ return false; } };
+  function showPromo(){
+    if (!promoDue || promoSeen() || S.presenting || $('.promo')) return;   // never pops up on the projector
+    try { sessionStorage.setItem(PROMO_KEY, '1'); } catch(e){}
+    const img = h('img',{src:PROMO.img, alt:`${PROMO.title} artwork`});
+    img.onerror = () => img.remove();
+    const card = h('aside',{class:'promo', role:'dialog', 'aria-label':'New single'},
+      h('a',{href:PROMO.url, target:'_blank', rel:'noopener'}, img),
+      h('div',{class:'promo-body'},
+        h('div',{class:'promo-kicker'}, PROMO.kicker),
+        h('div',{class:'promo-title'}, PROMO.title),
+        h('div',{class:'promo-artist'}, PROMO.artist),
+        h('a',{class:'btn accent', href:PROMO.url, target:'_blank', rel:'noopener'}, 'Listen on Bandcamp')),
+      h('button',{class:'promo-x', 'aria-label':'Close', title:'Close', onclick:() => card.remove()}, '×'));
+    document.body.append(card);
+  }
+  if (!promoSeen()) setTimeout(() => { promoDue = true; showPromo(); }, 30000);
 
   document.title = 'Host · Show of Hands';
   renderHost();
