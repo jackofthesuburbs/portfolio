@@ -391,6 +391,11 @@ function Host(){
 
   let S = recall(KEY);
   if (!S || !Array.isArray(S.questions)) S = fresh();
+  // Early versions started with example questions. If a browser still holds that untouched
+  // example set (no responses), clear it so the host starts empty. Keeps the same join code.
+  const OLD_SAMPLES = ['In one word, how are you arriving today?','Which of these do you make most often?','How confident do you feel about today’s topic?','What’s one thing you’d like to get out of this session?','Questions for us?'];
+  const untouched = !Object.keys(S.resp||{}).length && !Object.values(S.qa||{}).some(l => l && l.length);
+  if (S.questions.length && untouched && S.questions.every(q => OLD_SAMPLES.includes(q.prompt))){ S = { ...fresh(), code:S.code || makeCode(), title:S.title || 'Untitled session' }; }
   S.presenting = false;
   S.cur = Math.min(S.cur||0, Math.max(0, S.questions.length-1));
 
