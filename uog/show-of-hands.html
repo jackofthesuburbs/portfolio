@@ -62,6 +62,7 @@ label > .in, label > select, label > textarea{margin-top:.4rem;color:var(--ink);
 .pill{border:1px solid var(--line);border-radius:3rem;padding:.3em .9em;letter-spacing:.15em}
 .tag{display:inline-block;border:1px solid var(--red);color:var(--red);border-radius:3rem;padding:.05em .7em;font-size:.8em;margin-left:.6em;vertical-align:middle;letter-spacing:.03rem;text-transform:none}
 .banner{border:1px solid var(--yellow);background:#fffde0;border-radius:1.5rem;margin:1rem;padding:.8rem 1.2rem;font-size:.9rem}
+.narrow-only{display:none}
 .footer{margin-top:2rem;text-align:center;color:var(--line)}
 .footer a:hover{color:var(--ink)}
 
@@ -222,6 +223,8 @@ details.menu > summary::-webkit-details-marker{display:none}
 .link:hover{color:var(--ink)}
 
 @media (max-width:760px){
+  .wide-only{display:none}
+  .narrow-only{display:inline}
   .editor{grid-template-columns:1fr}
   .qlist{border-right:none;border-bottom:1px solid var(--line)}
   .edit{padding:1.2rem 1rem}
@@ -661,7 +664,7 @@ function Host(){
     const q = S.questions[S.cur];
     return h('main',{class:'editor'}, buildList(),
       h('section',{class:'edit'},
-        q ? editForm(q) : h('div',{class:'empty'}, h('p',{style:'margin:0 0 .4rem;color:var(--ink)'}, 'No questions yet'), 'Pick a question type on the left to add your first one.'),
+        q ? editForm(q) : h('div',{class:'empty'}, h('p',{style:'margin:0 0 .4rem;color:var(--ink)'}, 'No questions yet'), 'Pick a question type ', h('span',{class:'wide-only'}, 'on the left'), h('span',{class:'narrow-only'}, 'above'), ' to add your first one.'),
         q && h('div',{class:'preview'},
           h('div',{class:'preview-head'}, h('h3',{}, 'Results so far'), h('span',{class:'mono count', id:'rcount'})),
           h('div',{id:'results'}))));
